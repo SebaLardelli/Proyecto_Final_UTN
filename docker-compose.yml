@@ -1,0 +1,43 @@
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=https://ea061661cc04.ngrok-free.app
+      - N8N_PUBLIC_API_DISABLED=false
+      - TZ=America/Argentina/Buenos_Aires
+    volumes:
+      - ./data:/home/node/.n8n
+      - ./Workflows:/data/import:ro
+    networks:
+      - ia-net
+
+  analyzer:
+    build:
+      context: ./vision-service        # <- en tu screenshot, Dockerfile está acá, así que esto está bien
+      dockerfile: Dockerfile
+    container_name: analyzer
+    restart: unless-stopped
+    env_file:
+      - .env                           # <- el .env está en la raíz del repo según tu screenshot
+    ports:
+      - "5000:5000"
+    volumes:
+      # montamos el código para que puedas editar en vivo
+      - ./vision-service/analyzer:/app/analyzer
+      - ./vision-service/app.py:/app/app.py
+
+      # montamos output para guardar imágenes analizadas
+      - ./output:/app/output
+    networks:
+      - ia-net
+
+networks:
+  ia-net:
+    driver: bridge

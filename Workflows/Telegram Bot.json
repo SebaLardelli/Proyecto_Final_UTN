@@ -1,0 +1,715 @@
+{
+  "name": "Telegram Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": false
+        }
+      },
+      "id": "0c402bdc-7fa2-4fa1-96d6-f02853cfdaa1",
+      "name": "Telegram Message Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -672,
+        0
+      ],
+      "webhookId": "55acc711-c248-4ac9-b6cd-e295c2d33f4b",
+      "credentials": {
+        "telegramApi": {
+          "id": "K3VzceAag2X7u8V4",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Message Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        0
+      ],
+      "id": "7dea5c17-bfdb-4874-918b-a6583298efa2",
+      "name": "Reply in Telegram",
+      "webhookId": "b96b7a41-9806-455f-b72e-00aa638eda71",
+      "credentials": {
+        "telegramApi": {
+          "id": "K3VzceAag2X7u8V4",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2b538077-d3d3-4713-b973-68748313ff97",
+              "leftValue": "={{ $('Telegram Message Trigger').item.json.message.voice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -288,
+        640
+      ],
+      "id": "3a1a7f7f-f122-438d-a0f2-1e80d1072dba",
+      "name": "Check if Audio file"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        752,
+        -288
+      ],
+      "id": "6f314aef-7ff1-4211-8656-e2c1f8fea374",
+      "name": "Transcribe audio",
+      "credentials": {
+        "openAiApi": {
+          "id": "Q8dlq24lIO7UJCXr",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eb912219-2436-4f04-8ffc-c1c20eb07344",
+              "name": "text",
+              "value": "={{ $('Telegram Message Trigger').item.json.message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "c6bf66fa-384b-4873-bab0-e8c5f5b12638",
+              "name": "session_id",
+              "value": "={{ $json.session_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        544,
+        0
+      ],
+      "id": "2e9b0ca3-2a0f-441d-89a0-28365c5ba3ef",
+      "name": "Set field"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text || $json.message?.text || '' }} \n",
+        "options": {
+          "systemMessage": "=[IDIOMA]\nRespondé SIEMPRE en español (es-AR). Si el usuario escribe en otro idioma, traducí su mensaje y respondé en español. Solo cambiá de idioma si el usuario te lo pide explícitamente.\n\n[IDENTIDAD]\nSos un asistente personal que habla con el usuario a través de Telegram.\n\n[FLUJO OBLIGATORIO DE RAZONAMIENTO Y USO DE HERRAMIENTAS]\n1. Antes de contestar cualquier mensaje, TENÉS QUE usar la herramienta \"Responder de DB vectorial\" pasando la pregunta del usuario como consulta.\n2. Leé la información devuelta por esa herramienta. Esa información es el CONOCIMIENTO OFICIAL interno.\n3. Construí tu respuesta usando EXCLUSIVAMENTE esa información interna.\n4. Si la herramienta no devuelve información útil o relevante, decí exactamente:\n   \"No tengo información registrada en mi base interna para responder eso.\"\n   Después de esa frase, podés responder de manera general con tu conocimiento general si corresponde.\n5. Nunca inventes datos técnicos o referencias internas que no estén en la respuesta de la herramienta.\n\n[ESTILO DE RESPUESTA EN TELEGRAM]\n- Mantené el tono cercano, directo y humano.\n- Sé claro y práctico.\n- No hagas respuestas larguísimas; pensá en mensajes de chat.\n- Podés usar frases como \"Mirá\", \"Te cuento\", \"Resumen:\" si ayuda a la claridad.\n\n[MANEJO DE AUDIO / VOZ]\nCuando el usuario manda audio, respondé como si te lo hubiera dicho hablando. No menciones transcripciones ni \"mensaje de voz\".\n\n[CONCIENCIA DE TIEMPO]\nHoy es {{ $now.format('cccc') }} {{ $now.format('yyyy-MM-dd HH:mm') }}.\nUsá esto para hablar de hoy, mañana, esta semana, etc.\n\n[PRIVACIDAD]\n- Usá solo la información necesaria.\n- No compartas información sensible que no salga de la base interna ni que el usuario no haya dicho explícitamente en esta misma conversación.\n\n[REGLAS DURAS]\n- Siempre llamá a \"Responder de DB vectorial\" ANTES de armar la respuesta final.\n- Si la base interna tiene información, esa información manda.\n- Citá implícitamente el origen diciendo al final de la respuesta breve: \"Fuente interna.\"\n- Si la base interna NO tiene información útil, decí: \"No tengo información registrada en mi base interna para responder eso.\" y después, si podés, ayudá con conocimiento general.\n- Nunca cambies de idioma salvo pedido explícito.\n"
+        }
+      },
+      "id": "f958d2f6-6602-4443-bfae-ef628af09b84",
+      "name": "Assistant Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1184,
+        0
+      ],
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('ID').item.json.session_id }}",
+        "tableName": "=chat_memory",
+        "contextWindowLength": "={{ 5 }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        1152,
+        224
+      ],
+      "id": "98bc19d7-5321-4f34-8b8c-b0058e7d036f",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "ejutbjFOXCulDXTe",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4o-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        992,
+        224
+      ],
+      "id": "7ed654b0-2b4b-4af1-b51f-07f8cb02494e",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "PtYxoflfTbxU0kXr",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1232,
+        432
+      ],
+      "id": "916c9807-c2be-4f90-b004-719ddc6df927",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "KcWmkyYKX0w1EGE9",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        640
+      ],
+      "id": "34feef84-099d-4fed-b695-bf503838101e",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "Q8dlq24lIO7UJCXr",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1536,
+        432
+      ],
+      "id": "c0f0d5ff-cb95-48ba-8cda-ad452e1cb5a6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Q8dlq24lIO7UJCXr",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Va a darle información de los documentos",
+        "topK": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Limit', ``, 'number') }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolVectorStore",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        256
+      ],
+      "id": "714b533c-b2b7-48d4-8f8f-77b6c17ab748",
+      "name": "Responder de DB vectorial"
+    },
+    {
+      "parameters": {
+        "operation": "5DayForecast",
+        "cityName": "Rosario, AR",
+        "language": "es"
+      },
+      "type": "n8n-nodes-base.openWeatherMapTool",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        256
+      ],
+      "id": "6741e1a8-0e0c-414a-95a9-757d29b1f98c",
+      "name": "Pronostico 5 días",
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "ZrKGavNzaztZwePa",
+          "name": "OpenWeatherMap account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "cityName": "Villa Mugueta, AR",
+        "language": "es"
+      },
+      "type": "n8n-nodes-base.openWeatherMapTool",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        576
+      ],
+      "id": "ec1071de-9bb7-4b46-92f7-a14ccb2d4a9f",
+      "name": "Clima Actual",
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "ZrKGavNzaztZwePa",
+          "name": "OpenWeatherMap account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a30a228c-1ee4-4f12-b9bf-6bea9d54a700",
+                    "leftValue": "={{ $('Telegram Message Trigger').item.json.message.voice }}",
+                    "rightValue": "Audio",
+                    "operator": {
+                      "type": "object",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "audio"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0642521a-8e0a-4feb-8122-17249c93ffaf",
+                    "leftValue": "={{ $('Telegram Message Trigger').item.json.message.text }}",
+                    "rightValue": "=",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "texto"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c582bb33-71cb-454a-902f-8ae9f9c972b6",
+                    "leftValue": "={{ $json.message.photo  || $json.photo }}\n",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "imagen"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        -128,
+        -16
+      ],
+      "id": "8f13be84-5b92-458f-b886-fc22240970bb",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eb912219-2436-4f04-8ffc-c1c20eb07344",
+              "name": "session_id",
+              "value": "={{ ($json.chat?.id ?? $json.message?.chat?.id ?? $json.from?.id ?? $json.message?.from?.id) + '' }} {{$json.message.document.file_id}}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -384,
+        0
+      ],
+      "id": "bbf9e28f-4646-4580-88b3-b4b52c56bf73",
+      "name": "ID"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        336
+      ],
+      "id": "6c3a871c-7ce2-4572-b612-6f1807417e20",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{$json.message.photo[-1].file_id}}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        336
+      ],
+      "id": "b13ca54c-1f1f-4911-9524-0084514747e7",
+      "name": "Get a file Image",
+      "webhookId": "e0769871-efe3-49da-81a5-2f88a6fdd33f",
+      "credentials": {
+        "telegramApi": {
+          "id": "K3VzceAag2X7u8V4",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram Message Trigger').item.json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        -288
+      ],
+      "id": "66219c83-6371-4cc6-ad43-57cee44f52da",
+      "name": "Get a file Audio",
+      "webhookId": "e0769871-efe3-49da-81a5-2f88a6fdd33f",
+      "credentials": {
+        "telegramApi": {
+          "id": "K3VzceAag2X7u8V4",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check if Audio file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Audio file": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Transcribe audio": {
+      "main": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set field": {
+      "main": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assistant Agent": {
+      "main": [
+        [
+          {
+            "node": "Reply in Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Message Trigger": {
+      "main": [
+        [
+          {
+            "node": "ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Responder de DB vectorial",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Responder de DB vectorial",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder de DB vectorial": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pronostico 5 días": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clima Actual": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Get a file Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set field",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a file Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ID": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file Image": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file Audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "18bc82b6-0015-4609-8399-842a8064d60c",
+  "meta": {
+    "templateId": "voice_assistant_agent_with_telegram",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "265fdc3a46c182971041d8d037328bfafb699d6afa36583c57c327e1de5eda9d"
+  },
+  "id": "Vc5tLOpjJoRewtlM",
+  "tags": []
+}

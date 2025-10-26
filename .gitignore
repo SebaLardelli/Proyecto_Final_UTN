@@ -1,0 +1,111 @@
+# ===========================================
+# ARCHIVOS DE CONFIGURACIÓN SENSIBLES
+# ===========================================
+
+# Variables de entorno (contiene credenciales)
+.env
+.env.local
+.env.production
+
+# ===========================================
+# DATOS DE N8N
+# ===========================================
+
+# Directorio de datos de n8n (contiene workflows, credenciales, etc.)
+data/
+!data/.gitkeep
+
+# ===========================================
+# ARCHIVOS TEMPORALES DEL PROYECTO
+# ===========================================
+
+# Archivos de prueba
+test_image.txt
+test_*.txt
+test_*.jpg
+test_*.png
+
+# Archivos de documentación temporal
+*_temp.md
+*_backup.md
+
+# ===========================================
+# ARCHIVOS TEMPORALES
+# ===========================================
+
+# Logs
+*.log
+logs/
+
+# Archivos temporales
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# ===========================================
+# DOCKER
+# ===========================================
+
+# Volúmenes de Docker
+docker-data/
+
+# ===========================================
+# SISTEMA OPERATIVO
+# ===========================================
+
+# Windows
+*.exe
+*.msi
+*.bat
+*.cmd
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+
+# ===========================================
+# EDITORES E IDEs
+# ===========================================
+
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Cursor
+.cursor/
+
+# ===========================================
+# BACKUPS
+# ===========================================
+
+*.bak
+*.backup
+*.old
+
+# ===========================================
+# ARCHIVOS DE CONFIGURACIÓN ESPECÍFICOS
+# ===========================================
+
+# Certificados
+*.pem
+*.key
+*.crt
+*.p12
+
+# Archivos de configuración local
+config.local.json
+settings.local.json
+
+
+
+
+
+
